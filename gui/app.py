@@ -15,6 +15,7 @@ from .theme import C, FONT, FONT_S, FONT_XS, FONT_B, FONT_LOG, flat_button, labe
 NAV_ITEMS = [
     ("home", "主页", "⌂"),
     ("downloads", "下载", "↓"),
+    ("manage", "管理", "▤"),
     ("market", "资源市场", "◧"),
     ("accounts", "账户", "☰"),
     ("settings", "设置", "⚙"),
@@ -61,10 +62,12 @@ class App(tk.Tk):
 
         from gui.pages_home import HomePage
         from gui.pages_downloads import DownloadsPage
+        from gui.pages_manage import ManagePage
         from gui.pages_market import MarketPage
         from gui.pages_accounts import AccountsPage
         from gui.pages_settings import SettingsPage
         for key, cls in [("home", HomePage), ("downloads", DownloadsPage),
+                         ("manage", ManagePage),
                          ("market", MarketPage), ("accounts", AccountsPage),
                          ("settings", SettingsPage)]:
             page = cls(self.content, self)
@@ -286,10 +289,29 @@ class App(tk.Tk):
         page = self.pages.get("home")
         if page:
             page.reload()
+        mg = self.pages.get("manage")
+        if mg:
+            mg.reload_versions()
         mk = self.pages.get("market")
         if mk:
             mk.reload_targets()
         self.refresh_nav_account()
+
+    def focus_window(self):
+        """把启动器窗口带回前台（登录完成、后台任务结束等场景）。"""
+        def f():
+            try:
+                self.deiconify()
+                self.lift()
+                self.focus_force()
+                self.attributes("-topmost", True)
+                self.after(400, lambda: self.attributes("-topmost", False))
+            except Exception:
+                pass
+        if threading.current_thread() is not threading.main_thread():
+            self.ui(f)
+        else:
+            f()
 
     def base_mc_of(self, vid: str):
         try:

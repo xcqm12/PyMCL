@@ -25,7 +25,7 @@ app.update()
 print("App created:", app.title(), flush=True)
 
 import time
-for key in ("home", "downloads", "market", "accounts", "settings", "home"):
+for key in ("home", "downloads", "manage", "market", "accounts", "settings", "home"):
     try:
         app.show(key)
         for _ in range(10):
@@ -35,6 +35,21 @@ for key in ("home", "downloads", "market", "accounts", "settings", "home"):
     except Exception as e:
         errors.append(f"{key}: {e}")
         traceback.print_exc()
+
+# 管理页：遍历全部标签页并等待后台加载
+try:
+    mg = app.pages["manage"]
+    for i, tab in enumerate(mg._tab_keys):
+        mg.notebook.select(i)
+        mg._load(tab)
+        for _ in range(20):
+            app.update()
+            time.sleep(0.03)
+        n = len(mg.trees[tab].get_children())
+        print(f"manage tab ok: {tab} rows={n}", flush=True)
+except Exception as e:
+    errors.append(f"manage tabs: {e}")
+    traceback.print_exc()
 
 # 下载页刷新清单
 try:

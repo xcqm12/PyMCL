@@ -24,6 +24,12 @@
   - LiteLoader（versions.json 自动解析）
   - Cleanroom（GitHub Release 安装器）
   - LabyMod（拉起官方安装器）
+- **管理页**：按所选版本（含版本隔离目录）统一管理游戏内容，7 个标签页——
+  **版本**（列表/启动/隔离开关/删除，自动识别 Forge、Fabric、NeoForge 等加载器）、
+  **模组**（读取 jar 元数据显示名称/版本/加载器，一键禁用 `.disabled` / 启用 / 删除 / 导入）、
+  **光影**与**材质包**（导入 zip、删除；材质包启用状态同步 options.txt）、
+  **存档**（level.dat 解析出名称/模式/上次游玩时间，一键备份 zip、删除、导入世界）、
+  **截图**（按时间排序、双击查看）、**蓝图**（Create blueprints / schematics / Litematica / 结构方块）
 - **资源市场**（Modrinth API）：模组 / 光影 / 材质包 / 整合包搜索，卡片式列表带图标，双栏布局
   （左侧项目卡片、右侧完整文件列表），支持 **MC 版本筛选** 与 **加载器筛选**
   （Fabric/Forge/NeoForge/Quilt），双击文件即安装
@@ -33,6 +39,7 @@
 - **整合包**：Modrinth `.mrpack` 一键安装（含 overrides、依赖加载器、独立游戏目录）；CurseForge `.zip` 导入（通过 cfwidget API 解析文件）
 - **世界导入**：`.zip` / `.mcworld` 文件或 URL，自动识别 level.dat 根目录
 - **正版登录**：Microsoft OAuth 设备代码流 → Xbox Live → XSTS → Minecraft 授权链，令牌自动刷新；
+  **授权代码自动复制到剪贴板**，在浏览器完成登录后启动器自动回到前台；
   备用方案：**自建 Azure 应用授权登录**（授权码流 + 本地回环回调，公共 Client ID 被限流时使用，
   窗口内含注册步骤指引）
 - **离线账号**：标准离线 UUID（MD5 "OfflinePlayer:name" v3）
@@ -77,6 +84,24 @@ python tools/gui_smoke.py             # GUI 冒烟测试
 ```
 
 ## 更新日志
+
+### v1.5.0
+- 新增 **管理页**（侧边栏「管理」）：顶栏选择版本即切换到对应游戏目录（含版本隔离），
+  7 个标签页——
+  - **版本**：列出全部已安装版本，自动识别加载器（Forge/NeoForge/Fabric/Quilt/
+    LegacyFabric/OptiFine/LiteLoader/Cleanroom/LabyMod），显示大小/修改时间/隔离状态；
+    可直接启动、开关版本隔离、打开版本文件夹、删除版本（隔离版本二次强提醒）
+  - **模组**：解析 jar 内元数据（fabric.mod.json / mods.toml / mcmod.info）显示
+    模组名、版本、加载器；一键禁用（改名 `.disabled`）/ 启用 / 删除 / 导入本地 jar
+  - **光影 / 材质包**：列表 + 导入 zip + 删除；材质包启用/停用直接同步 options.txt
+    的 resourcePacks 列表，描述从 pack.mcmeta 读取
+  - **存档**：解析 level.dat（内置 NBT 读取）显示真实存档名、游戏模式、上次游玩时间、
+    版本；一键备份为 zip（存到 backups/）、删除、打开存档文件夹、导入世界
+  - **截图**：按拍摄时间倒序，双击用系统查看器打开，可删除
+  - **蓝图**：汇总 Create（blueprints/schematics）、Litematica（litematics）、
+    结构方块（structures）目录，可导入/删除
+- 正版登录体验优化：设备代码**自动复制到剪贴板**；在浏览器完成（或取消）登录后，
+  启动器窗口自动回到前台并弹出结果提示
 
 ### v1.4.0
 - AI 助手新增**自动收集与制作**：聊天「帮我做钻石剑」——自动展开配方树（含木板/

@@ -217,6 +217,17 @@ class HomePage(tk.Frame):
         raw = self.ver_var.get()
         return raw[2:] if raw.startswith("◆ ") else raw or None
 
+    def launch_version(self, vid: str):
+        """供管理页「启动游戏」调用：选中版本并走完整启动流程。"""
+        display = f"{'◆ ' if config.is_isolated(vid) else ''}{vid}"
+        values = list(self.ver_combo.cget("values") or [])
+        if display not in values:
+            values.append(display)
+        self.ver_combo.config(values=values)
+        self.ver_var.set(display)
+        self._update_dir()
+        self.do_launch()
+
     def _open_dir(self):
         vid = self.selected_version()
         try:

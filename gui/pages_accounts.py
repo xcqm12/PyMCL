@@ -62,7 +62,15 @@ class MsaLoginDialog(tk.Toplevel):
         def f():
             self.url_label.config(text=url)
             self.code_label.config(text=code)
-            self.tip.config(text="请在浏览器中打开下方链接并输入代码完成登录…")
+            copied = ""
+            try:  # 授权代码自动复制到剪贴板，粘贴即可
+                self.clipboard_clear()
+                self.clipboard_append(code)
+                self.update()  # 立即生效（对话框销毁后剪贴板仍保留）
+                copied = "（已自动复制到剪贴板）"
+            except Exception:
+                pass
+            self.tip.config(text=f"请在浏览器中打开下方链接，输入代码完成登录…{copied}")
         self.app.ui(f)
         if url:
             webbrowser.open(url)
@@ -74,7 +82,8 @@ class MsaLoginDialog(tk.Toplevel):
 
 
 def finish_msa_login(app, account, err):
-    """两个登录对话框共用的收尾：报错或保存账号。"""
+    """两个登录对话框共用的收尾：报错或保存账号；完成后把启动器带回前台。"""
+    app.focus_window()  # 用户在浏览器完成/放弃登录后，自动回到启动器
     if err:
         app.ui(lambda: messagebox.showerror("登录失败", err, parent=app))
         app.set_status(f"微软登录失败: {err}", True)
