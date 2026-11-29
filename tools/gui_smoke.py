@@ -1,11 +1,15 @@
 """GUI 冒烟测试：创建窗口、遍历页面、无报错退出。"""
 import faulthandler
+import os
 import sys
 import traceback
 from pathlib import Path
 
 faulthandler.dump_traceback_later(60, exit=True)
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# 冒烟测试不联网：关闭启动时的自动更新检测
+os.environ["PYMCL_NO_UPDATE_CHECK"] = "1"
 
 # 把阻塞的对话框替换为打印，避免测试挂起
 import tkinter.messagebox as _mb

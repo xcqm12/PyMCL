@@ -35,6 +35,9 @@ DEFAULTS = {
     "isolate_all": False,
     # 正式打包版默认隐藏备用授权设置，开发运行默认显示；账户页可手动切换
     "show_backup_auth": not getattr(sys, "frozen", False),
+    # 应用自动更新（启动时检测新版本；分发站 manifest 优先，GitHub 兜底）
+    "auto_update_check": True,
+    "update_skip_version": "",
     # AI 助手（mineflayer 机器人，随游戏启动陪玩；皮肤经 CSL LocalSkin 渲染）
     "assistant_enabled": False,
     "assistant_name": "AuroraAI",

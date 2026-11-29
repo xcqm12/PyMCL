@@ -190,6 +190,29 @@ class SettingsPage(tk.Frame):
             row=r, column=1, columnspan=2, sticky="w", pady=(0, 6))
         r += 1
 
+        # 应用更新
+        add_title("应用更新")
+        self.auto_update_var = tk.BooleanVar(value=bool(config.get("auto_update_check", True)))
+        ttk.Checkbutton(inner, text="启动时自动检测新版本（发现后询问，不会静默安装）",
+                        variable=self.auto_update_var).grid(
+            row=r, column=1, columnspan=2, sticky="w", pady=4)
+        r += 1
+        urow = tk.Frame(inner, bg=C["panel"])
+        self.update_status = label(urow, f"当前版本 v{PYMCL_VERSION}",
+                                   bg=C["panel"], color=C["dim"])
+        self.update_status.pack(side="left")
+        flat_button(urow, "检查更新", command=self._check_update, padx=10, pady=2).pack(
+            side="left", padx=8)
+        flat_button(urow, "重新启用已跳过版本", command=self._clear_skip, padx=10, pady=2).pack(
+            side="left")
+        add_row("更新状态", urow)
+        label(inner, "更新包来自官方分发站 pymcl.org.cn（失败时回退 GitHub Releases），"
+                     "下载后校验 SHA-256；确认后自动替换 exe 并重启，launcher.json 与游戏数据不动。"
+                     "开发运行模式（python main.py）只检测不替换。",
+              color=C["dim"], bg=C["panel"], wraplength=560, justify="left").grid(
+            row=r, column=1, columnspan=2, sticky="w", pady=(0, 6))
+        r += 1
+
         # 保存
         btns = tk.Frame(inner, bg=C["panel"])
         btns.grid(row=r, column=0, columnspan=3, sticky="w", pady=(14, 0))
@@ -204,6 +227,7 @@ class SettingsPage(tk.Frame):
         self._detect_java()
 
     def on_show(self):
+        self.auto_update_var.set(bool(config.get("auto_update_check", True)))
         self.dir_var.set(config.get("mc_root"))
         self.anime_var.set(bool(config.get("anime_bg")))
         self.assistant_var.set(bool(config.get("assistant_enabled", False)))
@@ -284,6 +308,38 @@ class SettingsPage(tk.Frame):
         d.mkdir(parents=True, exist_ok=True)
         os.startfile(d)
 
+    def _check_update(self):
+        from mclauncher import updater
+        self.update_status.config(text=f"当前版本 v{PYMCL_VERSION} · 检查中…", fg=C["dim"])
+
+        def task():
+            try:
+                m = updater.fetch_manifest()
+            except Exception as e:
+                self.app.ui(lambda: self.update_status.config(
+                    text=f"当前版本 v{PYMCL_VERSION} · 检查失败", fg=C["danger"]))
+                self.app.ui(lambda: messagebox.showerror(
+                    "检查更新", f"检查失败：{str(e)[:300]}", parent=self.app))
+                return
+            newest = updater.is_newer(m["version"], PYMCL_VERSION)
+
+            def done():
+                if newest:
+                    self.update_status.config(
+                        text=f"当前 v{PYMCL_VERSION} · 发现新版本 v{m['version']}", fg=C["accent"])
+                else:
+                    self.update_status.config(
+                        text=f"当前 v{PYMCL_VERSION} · 已是最新", fg=C["dim"])
+                # 复用主窗口的更新对话框（内部带上替换/跳过逻辑）
+                self.app.check_updates(manual=True)
+            self.app.ui(done)
+        self.app.run_bg(task, "检查更新")
+
+    def _clear_skip(self):
+        config.set("update_skip_version", "")
+        self.app.log("已清除跳过的版本，下次启动会重新提示更新", "ok")
+        self.update_status.config(text=f"当前版本 v{PYMCL_VERSION}", fg=C["dim"])
+
     def _theme_toggled(self):
         config.set("anime_bg", bool(self.anime_var.get()))
         self.app.apply_theme()
@@ -322,6 +378,7 @@ class SettingsPage(tk.Frame):
             "assistant_model": self.as_model_var.get().strip(),
             "assistant_persona": self.as_persona_var.get().strip(),
             "assistant_mods_dir": self.as_mods_var.get().strip(),
+            "auto_update_check": bool(self.auto_update_var.get()),
         }
         if not updates["java_path"]:
             updates["java_path"] = ""

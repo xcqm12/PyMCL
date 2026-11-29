@@ -1,4 +1,5 @@
 """主界面：侧边栏导航 + 主页/下载/资源市场/账户/设置。"""
+import os
 import queue
 import threading
 import time
@@ -6,7 +7,8 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from mclauncher import APP_NAME, __version__, auth, config, installers, javafind, launch, market, net, versions
+from mclauncher import (APP_NAME, __version__, auth, config, installers, javafind,
+                        launch, market, net, updater, versions)
 from gui import theme_bg
 from mclauncher.downloads import DownloadManager
 from . import theme
@@ -28,6 +30,100 @@ def fmt_size(n: float) -> str:
             return f"{n:.1f}{unit}"
         n /= 1024
     return f"{n:.1f}TB"
+
+
+class UpdateDialog(tk.Toplevel):
+    """发现新版本时的提示窗：立即更新 / 查看日志 / 跳过此版本 / 稍后。"""
+
+    def __init__(self, app, info: dict):
+        super().__init__(app)
+        self.app = app
+        self.info = info
+        self.title("发现新版本")
+        self.configure(bg=C["panel"])
+        self.transient(app)
+        self.resizable(False, False)
+
+        label(self, f"发现新版本 v{info['version']}", font=FONT_B).pack(pady=(16, 4))
+        size = f" · {fmt_size(info['size'])}" if info.get("size") else ""
+        meta = f"{info.get('date', '')}{size} · 来源 {info.get('source', '')}"
+        label(self, f"当前 v{updater.current_version()}   →   v{info['version']}（{meta}）",
+              color=C["dim"]).pack(padx=24)
+        if info.get("notes"):
+            label(self, info["notes"], color=C["dim"], wraplength=420,
+                  justify="left").pack(padx=24, pady=(8, 0))
+
+        btns = tk.Frame(self, bg=C["panel"])
+        btns.pack(pady=14)
+        import sys
+        frozen = getattr(sys, "frozen", False)
+        if frozen:
+            self.btn_update = flat_button(btns, "立即更新", command=self.do_update,
+                                          bg=C["accent"], padx=16)
+            self.btn_update.pack(side="left")
+        else:
+            label(btns, "开发运行模式仅检测更新", color=C["dim"], font=FONT_XS).pack(
+                side="left", padx=8)
+        flat_button(btns, "查看更新日志", command=self.open_notes, padx=12).pack(
+            side="left", padx=8)
+        flat_button(btns, "跳过此版本", command=self.skip, padx=12).pack(side="left")
+        flat_button(btns, "稍后", command=self.destroy, padx=12).pack(side="left", padx=(8, 0))
+        self.protocol("WM_DELETE_WINDOW", self.destroy)
+        self.grab_set()
+
+    def open_notes(self):
+        import webbrowser
+        url = self.info.get("notes_url") or "https://pymcl.org.cn/changelog/"
+        webbrowser.open(url)
+
+    def skip(self):
+        config.set("update_skip_version", self.info["version"])
+        self.app.log(f"已跳过版本 v{self.info['version']}，可在设置里重新检查", "dim")
+        self.destroy()
+
+    def do_update(self):
+        if self.app.busy:
+            messagebox.showwarning("提示", "已有任务在进行中，请稍候。", parent=self)
+            return
+        size = self.info.get("size")
+        tip = f"（{fmt_size(size)}）" if size else ""
+        if not messagebox.askyesno(
+                "应用更新",
+                f"将下载 v{self.info['version']}{tip}，校验通过后自动替换并重启启动器。\n"
+                "配置与游戏数据不受影响。继续？", parent=self):
+            return
+
+        def task():
+            self.app.busy = True
+            self.app.ui(lambda: self.btn_update.config(state="disabled"))
+            dest = config.LAUNCHER_DIR / "PyMCL-update.exe"
+            try:
+                total = self.info.get("size") or 0
+                got = [0]
+                def prog(n):
+                    got[0] += n
+                    self.app.progress(got[0] / total if total else None)
+                    text = f"下载更新：{fmt_size(got[0])}"
+                    if total:
+                        text += f" / {fmt_size(total)}"
+                    self.app.set_status(text)
+                self.app.set_status(f"开始下载 v{self.info['version']}…")
+                updater.download(self.info, dest, progress=prog)
+                self.app.progress(None)
+                self.app.log(f"v{self.info['version']} 更新包校验通过，正在重启…", "ok")
+                self.app.set_status("应用更新中…")
+                updater.apply_update(dest)
+                # 新进程已拉起，关掉旧界面（mainloop 结束后自然退出）
+                self.app.ui(self.app.destroy)
+            except Exception as e:
+                self.app.log(f"更新失败: {e}", "err")
+                self.app.set_status(f"更新失败: {e}", True)
+                self.app.ui(lambda: messagebox.showerror("更新失败", str(e)[:400], parent=self))
+            finally:
+                self.app.busy = False
+                self.app.progress(None)
+                self.app.ui(lambda: self.btn_update.config(state="normal"))
+        self.app.run_bg(task, "应用更新")
 
 
 class App(tk.Tk):
@@ -80,6 +176,7 @@ class App(tk.Tk):
         self.refresh_versions()
         self.log("欢迎使用 PyMCL！首次使用请先到「下载」安装游戏版本。", "info")
         self.apply_theme()
+        self.after(6000, self._auto_update_check)
 
     # ---------- 主题 ----------
 
@@ -357,3 +454,35 @@ class App(tk.Tk):
         config.set_many({"window_width": self.winfo_width(),
                          "window_height": self.winfo_height()})
         self.destroy()
+
+    # ---------- 应用更新 ----------
+
+    def _auto_update_check(self):
+        if os.environ.get("PYMCL_NO_UPDATE_CHECK"):
+            return
+        if not config.get("auto_update_check", True):
+            return
+        self.check_updates(manual=False)
+
+    def check_updates(self, manual: bool = False):
+        """后台检测新版本；manual=True 时无论结果都给出提示。"""
+        skip = config.get("update_skip_version") or None
+
+        def task():
+            try:
+                m = updater.check(skip_version=skip)
+            except Exception as e:
+                if manual:
+                    msg = str(e)[:300]
+                    self.ui(lambda: messagebox.showerror("检查更新", f"检查失败：{msg}"))
+                else:
+                    self.log(f"检查更新失败（不影响使用）：{e}", "dim")
+                return
+            if m:
+                self.ui(lambda: UpdateDialog(self, m))
+            elif manual:
+                self.ui(lambda: messagebox.showinfo(
+                    "检查更新", f"已是最新版本 v{updater.current_version()}。"))
+            else:
+                self.log(f"当前版本已是最新（v{updater.current_version()}）", "dim")
+        self.run_bg(task, "检查更新")
