@@ -90,6 +90,13 @@ python tools/gui_smoke.py             # GUI 冒烟测试
 
 ## 更新日志
 
+### v1.6.1
+- **下载页改版**：加载器安装整合进 Minecraft 版本安装流程——在版本列表选中 MC 版本后，
+  同区块直接选择加载器（仅原版 / Forge / NeoForge / Fabric / Quilt / LegacyFabric /
+  OptiFine / LiteLoader / Cleanroom / LabyMod）及其版本，点「安装所选」一步完成；
+  移除原先独立的「安装加载器」面板，加载器版本列表随所选 MC 版本自动刷新
+  （该版本无可用构建时给出明确提示）
+
 ### v1.6.0
 - 新增**应用自动检测与更新**：启动后后台静默检测（设置页「应用更新」可关闭），
   有新版本时弹窗显示版本号 / 大小 / 来源（官方分发站或 GitHub）/ 一句话摘要，
