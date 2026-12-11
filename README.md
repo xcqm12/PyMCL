@@ -90,6 +90,13 @@ python tools/gui_smoke.py             # GUI 冒烟测试
 
 ## 更新日志
 
+### v1.6.2
+- 更新完成后自动"卸载"旧版：新版本启动时自动清理 `PyMCL.exe.bak` 旧版备份与
+  `PyMCL-update.exe` 下载残留（含历史遗留），仅按精确文件名匹配删除、绝不递归，
+  launcher.json / accounts.json / cache / 游戏目录等用户数据不受影响；
+  旧版备份被占用时自动重试，删不掉的留到下次启动再清
+- 更新下载 / 校验失败后即时清掉残包，不再留垃圾文件
+
 ### v1.6.1
 - **下载页改版**：加载器安装整合进 Minecraft 版本安装流程——在版本列表选中 MC 版本后，
   同区块直接选择加载器（仅原版 / Forge / NeoForge / Fabric / Quilt / LegacyFabric /

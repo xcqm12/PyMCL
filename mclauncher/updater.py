@@ -16,6 +16,8 @@ from . import __version__, net
 APP_REPO = "xcqm12/PyMCL"
 SITE_MANIFEST = "https://pymcl.org.cn/update/latest.json"
 GITHUB_LATEST = f"https://api.github.com/repos/{APP_REPO}/releases/latest"
+# 更新包临时文件名（下载到启动器目录，校验通过后顶名替换）
+UPDATE_TMP_NAME = "PyMCL-update.exe"
 
 
 class UpdateError(Exception):
@@ -132,3 +134,32 @@ def apply_update(new_file: Path) -> Path:
         raise
     subprocess.Popen([str(exe)], cwd=str(exe.parent), close_fds=True)
     return bak
+
+
+def cleanup_old_files(directory: Path | None = None) -> list[Path]:
+    """更新完成后自动"卸载"旧版：清理 .bak 备份与下载残留，返回删掉的文件。
+
+    只按精确文件名匹配删除，绝不递归、不触碰任何用户数据
+    （launcher.json / accounts.json / cache / runtime / assets / 游戏目录）。
+    被占用（旧进程尚未完全退出）的文件跳过，留给下次启动再清。
+    开发运行模式（非 frozen）且未显式指定目录时不做任何清理。
+    """
+    exe_name = "PyMCL.exe"
+    if directory is None:
+        try:
+            exe = current_exe()
+        except UpdateError:
+            return []
+        directory = exe.parent
+        exe_name = exe.name
+    d = Path(directory)
+    removed: list[Path] = []
+    candidates = list(d.glob(f"{exe_name}.bak*")) + [d / UPDATE_TMP_NAME]
+    for f in candidates:
+        try:
+            if f.is_file():
+                f.unlink()
+                removed.append(f)
+        except OSError:
+            pass  # 被占用等，下次启动再清
+    return removed

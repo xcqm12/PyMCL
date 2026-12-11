@@ -96,7 +96,7 @@ class UpdateDialog(tk.Toplevel):
         def task():
             self.app.busy = True
             self.app.ui(lambda: self.btn_update.config(state="disabled"))
-            dest = config.LAUNCHER_DIR / "PyMCL-update.exe"
+            dest = config.LAUNCHER_DIR / updater.UPDATE_TMP_NAME
             try:
                 total = self.info.get("size") or 0
                 got = [0]
@@ -116,6 +116,10 @@ class UpdateDialog(tk.Toplevel):
                 # 新进程已拉起，关掉旧界面（mainloop 结束后自然退出）
                 self.app.ui(self.app.destroy)
             except Exception as e:
+                try:
+                    dest.unlink(missing_ok=True)  # 清掉校验失败/中断的残包，不留垃圾
+                except OSError:
+                    pass
                 self.app.log(f"更新失败: {e}", "err")
                 self.app.set_status(f"更新失败: {e}", True)
                 self.app.ui(lambda: messagebox.showerror("更新失败", str(e)[:400], parent=self))
@@ -176,6 +180,7 @@ class App(tk.Tk):
         self.refresh_versions()
         self.log("欢迎使用 PyMCL！首次使用请先到「下载」安装游戏版本。", "info")
         self.apply_theme()
+        self.after(1500, self._cleanup_update_leftovers)
         self.after(6000, self._auto_update_check)
 
     # ---------- 主题 ----------
@@ -456,6 +461,23 @@ class App(tk.Tk):
         self.destroy()
 
     # ---------- 应用更新 ----------
+
+    def _cleanup_update_leftovers(self, tries_left: int = 3):
+        """更新完成后自动"卸载"旧版：清掉 .bak 备份与下载残留（数据不受影响）。
+
+        新进程刚拉起时旧进程可能尚未退出、.bak 仍被占用，所以带重试链；
+        仍未删干净的留给下次启动再清。绝不影响启动流程。
+        """
+        try:
+            removed = updater.cleanup_old_files()
+        except Exception:
+            return
+        if removed:
+            names = "、".join(f.name for f in removed)
+            self.log(f"已自动清理旧版本残留：{names}", "dim")
+            self.set_status("已自动清理旧版本残留")
+        if tries_left > 1:
+            self.after(2500, lambda: self._cleanup_update_leftovers(tries_left - 1))
 
     def _auto_update_check(self):
         if os.environ.get("PYMCL_NO_UPDATE_CHECK"):
